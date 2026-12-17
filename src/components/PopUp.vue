@@ -1,77 +1,127 @@
 <template>
-        <div class="popup-overlay">
-            <div class="popup-content">
-                <center>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" fill="#146c43" class="bi bi-check" viewBox="0 0 16 16">
-                        <path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/>
-                    </svg>
-                </center>
-            <div class="popup-header">
-                <center>
-                    <h3>ORDINE EFFETTUATO CORRETTAMENTE</h3>
-                    <button class="popup-close" @click="this.$root.goPopUp = false,this.$root.goProductList=false,this.$root.goProductsOrder=false,this.$root.goCarrello=false">&times;</button>
-                </center>
+  <div>
+    <!-- Product Quick-View Modal -->
+    <div v-if="selectedProduct" class="ram-modal-backdrop" @click.self="closeProduct">
+      <div class="ram-modal" role="dialog" aria-modal="true">
+        <button type="button" class="ram-modal-close" aria-label="Chiudi" @click="closeProduct">&times;</button>
+        <div class="ram-modal-grid">
+          <div class="ram-modal-media">
+            <img :src="selectedProduct.image" :alt="selectedProduct.name" />
+            <span v-if="selectedProduct.badge" class="ram-badge">{{ selectedProduct.badge }}</span>
+          </div>
+          <div class="ram-modal-body">
+            <div class="ram-card-meta">
+              <span class="ram-sku">{{ selectedProduct.sku }}</span>
+              <span class="ram-brand-pill">{{ selectedProduct.brand }}</span>
+              <span class="ram-muted">{{ selectedProduct.category }}</span>
             </div>
-            <div class="popup-body">
-                <slot></slot>
+            <h2>{{ selectedProduct.name }}</h2>
+            <p class="ram-modal-desc">{{ selectedProduct.description }}</p>
+
+            <div class="ram-specs-box">
+              <h4>Specifiche Tecniche</h4>
+              <div v-for="(val, key) in selectedProduct.specs" :key="key" class="ram-spec-row">
+                <span>{{ key }}</span>
+                <strong>{{ val }}</strong>
+              </div>
             </div>
+
+            <div class="ram-compat-section">
+              <h4>Veicoli Compatibili</h4>
+              <div class="ram-compat-row">
+                <span v-for="car in selectedProduct.compatibility" :key="car" class="ram-compat-chip">
+                  {{ car }}
+                </span>
+              </div>
             </div>
+
+            <div class="ram-modal-footer">
+              <div class="ram-price-block">
+                <strong class="ram-price">&euro; {{ formatPrice(selectedProduct.price) }}</strong>
+                <small>+ IVA &middot; {{ selectedProduct.stock }} disponibili</small>
+              </div>
+              <button type="button" class="ram-btn ram-btn-primary" @click="addAndClose(selectedProduct)">
+                + Aggiungi al Carrello
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Order Confirmation Receipt Modal -->
+    <div v-if="lastOrder" class="ram-modal-backdrop" @click.self="closeReceipt">
+      <div class="ram-modal ram-modal-sm" role="dialog" aria-modal="true">
+        <button type="button" class="ram-modal-close" aria-label="Chiudi" @click="closeReceipt">&times;</button>
+        <div class="ram-receipt-head">
+          <div class="ram-receipt-check">&#10004;</div>
+          <p class="ram-eyebrow">ORDINE CONFERMATO</p>
+          <h2>Grazie, {{ lastOrder.customer.fullName }}!</h2>
+          <p class="ram-muted">
+            Codice ordine <code>{{ lastOrder.id }}</code> registrato con successo.
+          </p>
         </div>
 
+        <div class="ram-summary-lines">
+          <div class="ram-summary-row">
+            <span>Articoli</span>
+            <strong>{{ lastOrder.items.length }} righe</strong>
+          </div>
+          <div class="ram-summary-row">
+            <span>Indirizzo</span>
+            <strong>{{ lastOrder.customer.address }}</strong>
+          </div>
+          <div class="ram-summary-row">
+            <span>IVA (22%)</span>
+            <strong>&euro; {{ formatPrice(lastOrder.vat) }}</strong>
+          </div>
+          <div class="ram-summary-row total">
+            <span>Totale Pagato</span>
+            <strong>&euro; {{ formatPrice(lastOrder.total) }}</strong>
+          </div>
+        </div>
 
-
+        <div class="ram-header-actions" style="justify-content: flex-end; margin-top: 18px;">
+          <button type="button" class="ram-btn ram-btn-secondary" @click="viewOrders">
+            Vai allo Storico Ordini
+          </button>
+          <button type="button" class="ram-btn ram-btn-primary" @click="closeReceipt">
+            Torna al Catalogo
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 </template>
 
-
 <script>
+import { mapState } from 'vuex'
+
 export default {
   name: 'PopUp',
+  computed: {
+    ...mapState(['selectedProduct']),
+    ...mapState('cart', ['lastOrder'])
+  },
+  methods: {
+    closeProduct() {
+      this.$store.commit('SET_SELECTED_PRODUCT', null)
+    },
+    addAndClose(product) {
+      this.$store.dispatch('cart/addItem', product)
+      this.closeProduct()
+    },
+    closeReceipt() {
+      this.$store.commit('cart/CLEAR_LAST_ORDER')
+      this.$store.commit('SET_ACTIVE_VIEW', 'catalog')
+    },
+    viewOrders() {
+      this.$store.commit('cart/CLEAR_LAST_ORDER')
+      this.$store.commit('SET_ACTIVE_VIEW', 'orders')
+    },
+    formatPrice(val) {
+      return Number(val || 0).toFixed(2).replace('.', ',')
+    }
+  }
 }
-
 </script>
-<style>
-.popup-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.popup-content {
-  background-color: white;
-  padding: 20px;
-  border-radius: 5px;
-  box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.5);
-  max-width: 500px;
-  max-height: 500px;
-  overflow: auto;
-}
-
-.popup-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-}
-
-.popup-header h3 {
-  margin: 0;
-}
-
-.popup-close {
-  background: none;
-  border: none;
-  font-size: 20px;
-  cursor: pointer;
-}
-
-.popup-body {
-  max-height: 400px;
-  overflow: auto;
-}
-</style>
